@@ -1,4 +1,4 @@
-[![PkgGoDev](https://pkg.go.dev/badge/github.com/looplab/fsm)](https://pkg.go.dev/github.com/looplab/fsm)
+[![PkgGoDev](https://pkg.go.dev/badge/github.com/looplab/fsm/v2)](https://pkg.go.dev/github.com/looplab/fsm/v2)
 ![Bulid Status](https://github.com/looplab/fsm/actions/workflows/main.yml/badge.svg)
 [![Coverage Status](https://img.shields.io/coveralls/looplab/fsm.svg)](https://coveralls.io/r/looplab/fsm)
 [![Go Report Card](https://goreportcard.com/badge/looplab/fsm)](https://goreportcard.com/report/looplab/fsm)
@@ -13,7 +13,7 @@ It is heavily based on two FSM implementations:
 
 - Fysom for Python, https://github.com/oxplot/fysom (forked at https://github.com/mriehl/fysom)
 
-For API docs and examples see http://godoc.org/github.com/looplab/fsm
+For API docs and examples see http://godoc.org/github.com/looplab/fsm/v2
 
 # Basic Example
 
@@ -26,7 +26,7 @@ import (
     "context"
     "fmt"
 
-    "github.com/looplab/fsm"
+    "github.com/looplab/fsm/v2"
 )
 
 func main() {
@@ -68,12 +68,12 @@ import (
     "context"
     "fmt"
 
-    "github.com/looplab/fsm"
+    "github.com/looplab/fsm/v2"
 )
 
 type Door struct {
     To  string
-    FSM *fsm.FSM
+    FSM *fsm.FSM[string, string]
 }
 
 func NewDoor(to string) *Door {
@@ -88,14 +88,14 @@ func NewDoor(to string) *Door {
             {Name: "close", Src: []string{"open"}, Dst: "closed"},
         },
         fsm.Callbacks{
-            "enter_state": func(_ context.Context, e *fsm.Event) { d.enterState(e) },
+            "enter_state": func(_ context.Context, e *fsm.Event[string, string]) { d.enterState(e) },
         },
     )
 
     return d
 }
 
-func (d *Door) enterState(e *fsm.Event) {
+func (d *Door) enterState(e *fsm.Event[string, string]) {
     fmt.Printf("The door to %s is %s\n", d.To, e.Dst)
 }
 

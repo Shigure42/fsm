@@ -7,12 +7,12 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/looplab/fsm"
+	"github.com/looplab/fsm/v2"
 )
 
 type Door struct {
 	To  string
-	FSM *fsm.FSM
+	FSM *fsm.FSM[string, string]
 }
 
 func NewDoor(to string) *Door {
@@ -27,14 +27,14 @@ func NewDoor(to string) *Door {
 			{Name: "close", Src: []string{"open"}, Dst: "closed"},
 		},
 		fsm.Callbacks{
-			"enter_state": func(_ context.Context, e *fsm.Event) { d.enterState(e) },
+			"enter_state": func(_ context.Context, e *fsm.Event[string, string]) { d.enterState(e) },
 		},
 	)
 
 	return d
 }
 
-func (d *Door) enterState(e *fsm.Event) {
+func (d *Door) enterState(e *fsm.Event[string, string]) {
 	fmt.Printf("The door to %s is %s\n", d.To, e.Dst)
 }
 

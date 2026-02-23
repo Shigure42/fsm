@@ -27,7 +27,7 @@ import (
 type fakeTransitionerObj struct {
 }
 
-func (t fakeTransitionerObj) transition(f *FSM) error {
+func (t fakeTransitionerObj) transition(f *FSM[string, string]) error {
 	return &InternalError{}
 }
 
@@ -217,16 +217,16 @@ func TestGenericCallbacks(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"before_event": func(_ context.Context, e *Event) {
+			"before_event": func(_ context.Context, e *Event[string, string]) {
 				beforeEvent = true
 			},
-			"leave_state": func(_ context.Context, e *Event) {
+			"leave_state": func(_ context.Context, e *Event[string, string]) {
 				leaveState = true
 			},
-			"enter_state": func(_ context.Context, e *Event) {
+			"enter_state": func(_ context.Context, e *Event[string, string]) {
 				enterState = true
 			},
-			"after_event": func(_ context.Context, e *Event) {
+			"after_event": func(_ context.Context, e *Event[string, string]) {
 				afterEvent = true
 			},
 		},
@@ -253,16 +253,16 @@ func TestSpecificCallbacks(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"before_run": func(_ context.Context, e *Event) {
+			"before_run": func(_ context.Context, e *Event[string, string]) {
 				beforeEvent = true
 			},
-			"leave_start": func(_ context.Context, e *Event) {
+			"leave_start": func(_ context.Context, e *Event[string, string]) {
 				leaveState = true
 			},
-			"enter_end": func(_ context.Context, e *Event) {
+			"enter_end": func(_ context.Context, e *Event[string, string]) {
 				enterState = true
 			},
-			"after_run": func(_ context.Context, e *Event) {
+			"after_run": func(_ context.Context, e *Event[string, string]) {
 				afterEvent = true
 			},
 		},
@@ -287,10 +287,10 @@ func TestSpecificCallbacksShortform(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"end": func(_ context.Context, e *Event) {
+			"end": func(_ context.Context, e *Event[string, string]) {
 				enterState = true
 			},
-			"run": func(_ context.Context, e *Event) {
+			"run": func(_ context.Context, e *Event[string, string]) {
 				afterEvent = true
 			},
 		},
@@ -314,7 +314,7 @@ func TestBeforeEventWithoutTransition(t *testing.T) {
 			{Name: "dontrun", Src: []string{"start"}, Dst: "start"},
 		},
 		Callbacks{
-			"before_event": func(_ context.Context, e *Event) {
+			"before_event": func(_ context.Context, e *Event[string, string]) {
 				beforeEvent = true
 			},
 		},
@@ -340,7 +340,7 @@ func TestCancelBeforeGenericEvent(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"before_event": func(_ context.Context, e *Event) {
+			"before_event": func(_ context.Context, e *Event[string, string]) {
 				e.Cancel()
 			},
 		},
@@ -358,7 +358,7 @@ func TestCancelBeforeSpecificEvent(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"before_run": func(_ context.Context, e *Event) {
+			"before_run": func(_ context.Context, e *Event[string, string]) {
 				e.Cancel()
 			},
 		},
@@ -376,7 +376,7 @@ func TestCancelLeaveGenericState(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"leave_state": func(_ context.Context, e *Event) {
+			"leave_state": func(_ context.Context, e *Event[string, string]) {
 				e.Cancel()
 			},
 		},
@@ -394,7 +394,7 @@ func TestCancelLeaveSpecificState(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"leave_start": func(_ context.Context, e *Event) {
+			"leave_start": func(_ context.Context, e *Event[string, string]) {
 				e.Cancel()
 			},
 		},
@@ -412,7 +412,7 @@ func TestCancelWithError(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"before_event": func(_ context.Context, e *Event) {
+			"before_event": func(_ context.Context, e *Event[string, string]) {
 				e.Cancel(fmt.Errorf("error"))
 			},
 		},
@@ -438,7 +438,7 @@ func TestAsyncTransitionGenericState(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"leave_state": func(_ context.Context, e *Event) {
+			"leave_state": func(_ context.Context, e *Event[string, string]) {
 				e.Async()
 			},
 		},
@@ -463,7 +463,7 @@ func TestAsyncTransitionSpecificState(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"leave_start": func(_ context.Context, e *Event) {
+			"leave_start": func(_ context.Context, e *Event[string, string]) {
 				e.Async()
 			},
 		},
@@ -489,7 +489,7 @@ func TestAsyncTransitionInProgress(t *testing.T) {
 			{Name: "reset", Src: []string{"end"}, Dst: "start"},
 		},
 		Callbacks{
-			"leave_start": func(_ context.Context, e *Event) {
+			"leave_start": func(_ context.Context, e *Event[string, string]) {
 				e.Async()
 			},
 		},
@@ -534,7 +534,7 @@ func TestCancelAsyncTransition(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"leave_start": func(_ context.Context, e *Event) {
+			"leave_start": func(_ context.Context, e *Event[string, string]) {
 				e.Async()
 			},
 		},
@@ -567,7 +567,7 @@ func TestCallbackNoError(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"run": func(_ context.Context, e *Event) {
+			"run": func(_ context.Context, e *Event[string, string]) {
 			},
 		},
 	)
@@ -584,7 +584,7 @@ func TestCallbackError(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"run": func(_ context.Context, e *Event) {
+			"run": func(_ context.Context, e *Event[string, string]) {
 				e.Err = fmt.Errorf("error")
 			},
 		},
@@ -602,7 +602,7 @@ func TestCallbackArgs(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"run": func(_ context.Context, e *Event) {
+			"run": func(_ context.Context, e *Event[string, string]) {
 				if len(e.Args) != 1 {
 					t.Error("too few arguments")
 				}
@@ -636,7 +636,7 @@ func TestCallbackPanic(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"run": func(_ context.Context, e *Event) {
+			"run": func(_ context.Context, e *Event[string, string]) {
 				panic(panicMsg)
 			},
 		},
@@ -648,14 +648,14 @@ func TestCallbackPanic(t *testing.T) {
 }
 
 func TestNoDeadLock(t *testing.T) {
-	var fsm *FSM
+	var fsm *FSM[string, string]
 	fsm = NewFSM(
 		"start",
 		Events{
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"run": func(_ context.Context, e *Event) {
+			"run": func(_ context.Context, e *Event[string, string]) {
 				fsm.Current() // Should not result in a panic / deadlock
 			},
 		},
@@ -673,7 +673,7 @@ func TestThreadSafetyRaceCondition(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"run": func(_ context.Context, e *Event) {
+			"run": func(_ context.Context, e *Event[string, string]) {
 			},
 		},
 	)
@@ -691,7 +691,7 @@ func TestThreadSafetyRaceCondition(t *testing.T) {
 }
 
 func TestDoubleTransition(t *testing.T) {
-	var fsm *FSM
+	var fsm *FSM[string, string]
 	var wg sync.WaitGroup
 	wg.Add(2)
 	fsm = NewFSM(
@@ -700,7 +700,7 @@ func TestDoubleTransition(t *testing.T) {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		Callbacks{
-			"before_run": func(_ context.Context, e *Event) {
+			"before_run": func(_ context.Context, e *Event[string, string]) {
 				wg.Done()
 				// Imagine a concurrent event coming in of the same type while
 				// the data access mutex is unlocked because the current transition
@@ -730,7 +730,7 @@ func TestDoubleTransition(t *testing.T) {
 }
 
 func TestTransitionInCallbacks(t *testing.T) {
-	var fsm *FSM
+	var fsm *FSM[string, string]
 	var afterFinishCalled bool
 	fsm = NewFSM(
 		"start",
@@ -740,12 +740,12 @@ func TestTransitionInCallbacks(t *testing.T) {
 			{Name: "reset", Src: []string{"end", "finished"}, Dst: "start"},
 		},
 		Callbacks{
-			"enter_end": func(ctx context.Context, e *Event) {
+			"enter_end": func(ctx context.Context, e *Event[string, string]) {
 				if err := e.FSM.Event(ctx, "finish"); err != nil {
 					fmt.Println(err)
 				}
 			},
-			"after_finish": func(ctx context.Context, e *Event) {
+			"after_finish": func(ctx context.Context, e *Event[string, string]) {
 				afterFinishCalled = true
 				if e.Src != "end" {
 					panic(fmt.Sprintf("source should have been 'end' but was '%s'", e.Src))
@@ -771,7 +771,7 @@ func TestTransitionInCallbacks(t *testing.T) {
 }
 
 func TestContextInCallbacks(t *testing.T) {
-	var fsm *FSM
+	var fsm *FSM[string, string]
 	var enterEndAsyncWorkDone = make(chan struct{})
 	fsm = NewFSM(
 		"start",
@@ -781,7 +781,7 @@ func TestContextInCallbacks(t *testing.T) {
 			{Name: "reset", Src: []string{"end", "finished"}, Dst: "start"},
 		},
 		Callbacks{
-			"enter_end": func(ctx context.Context, e *Event) {
+			"enter_end": func(ctx context.Context, e *Event[string, string]) {
 				go func() {
 					<-ctx.Done()
 					close(enterEndAsyncWorkDone)
@@ -826,7 +826,7 @@ func TestNoTransition(t *testing.T) {
 }
 
 func TestNoTransitionAfterEventCallbackTransition(t *testing.T) {
-	var fsm *FSM
+	var fsm *FSM[string, string]
 	fsm = NewFSM(
 		"start",
 		Events{
@@ -834,7 +834,7 @@ func TestNoTransitionAfterEventCallbackTransition(t *testing.T) {
 			{Name: "finish", Src: []string{"start"}, Dst: "finished"},
 		},
 		Callbacks{
-			"after_event": func(_ context.Context, e *Event) {
+			"after_event": func(_ context.Context, e *Event[string, string]) {
 				fsm.Event(context.Background(), "finish")
 			},
 		},
@@ -861,28 +861,28 @@ func ExampleNewFSM() {
 			{Name: "clear", Src: []string{"yellow"}, Dst: "green"},
 		},
 		Callbacks{
-			"before_warn": func(_ context.Context, e *Event) {
+			"before_warn": func(_ context.Context, e *Event[string, string]) {
 				fmt.Println("before_warn")
 			},
-			"before_event": func(_ context.Context, e *Event) {
+			"before_event": func(_ context.Context, e *Event[string, string]) {
 				fmt.Println("before_event")
 			},
-			"leave_green": func(_ context.Context, e *Event) {
+			"leave_green": func(_ context.Context, e *Event[string, string]) {
 				fmt.Println("leave_green")
 			},
-			"leave_state": func(_ context.Context, e *Event) {
+			"leave_state": func(_ context.Context, e *Event[string, string]) {
 				fmt.Println("leave_state")
 			},
-			"enter_yellow": func(_ context.Context, e *Event) {
+			"enter_yellow": func(_ context.Context, e *Event[string, string]) {
 				fmt.Println("enter_yellow")
 			},
-			"enter_state": func(_ context.Context, e *Event) {
+			"enter_state": func(_ context.Context, e *Event[string, string]) {
 				fmt.Println("enter_state")
 			},
-			"after_warn": func(_ context.Context, e *Event) {
+			"after_warn": func(_ context.Context, e *Event[string, string]) {
 				fmt.Println("after_warn")
 			},
-			"after_event": func(_ context.Context, e *Event) {
+			"after_event": func(_ context.Context, e *Event[string, string]) {
 				fmt.Println("after_event")
 			},
 		},
@@ -1019,7 +1019,7 @@ func ExampleFSM_Transition() {
 			{Name: "close", Src: []string{"open"}, Dst: "closed"},
 		},
 		Callbacks{
-			"leave_closed": func(_ context.Context, e *Event) {
+			"leave_closed": func(_ context.Context, e *Event[string, string]) {
 				e.Async()
 			},
 		},

@@ -7,7 +7,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/looplab/fsm"
+	"github.com/looplab/fsm/v2"
 )
 
 func main() {
@@ -20,12 +20,12 @@ func main() {
 			{Name: "reset", Src: []string{"end", "finished"}, Dst: "start"},
 		},
 		fsm.Callbacks{
-			"enter_end": func(ctx context.Context, e *fsm.Event) {
+			"enter_end": func(ctx context.Context, e *fsm.Event[string, string]) {
 				if err := e.FSM.Event(ctx, "finish"); err != nil {
 					fmt.Println(err)
 				}
 			},
-			"after_finish": func(ctx context.Context, e *fsm.Event) {
+			"after_finish": func(ctx context.Context, e *fsm.Event[string, string]) {
 				afterFinishCalled = true
 				if e.Src != "end" {
 					panic(fmt.Sprintf("source should have been 'end' but was '%s'", e.Src))

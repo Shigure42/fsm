@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/looplab/fsm"
+	"github.com/looplab/fsm/v2"
 )
 
 func main() {
@@ -18,7 +18,7 @@ func main() {
 			{Name: "run", Src: []string{"start"}, Dst: "end"},
 		},
 		fsm.Callbacks{
-			"leave_start": func(_ context.Context, e *fsm.Event) {
+			"leave_start": func(_ context.Context, e *fsm.Event[string, string]) {
 				e.Async()
 			},
 		},

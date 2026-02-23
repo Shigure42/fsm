@@ -18,7 +18,7 @@ const (
 )
 
 // VisualizeForMermaidWithGraphType outputs a visualization of a FSM in Mermaid format as specified by the graphType.
-func VisualizeForMermaidWithGraphType(fsm *FSM, graphType MermaidDiagramType) (string, error) {
+func VisualizeForMermaidWithGraphType[S ~string, E ~string](fsm *FSM[S, E], graphType MermaidDiagramType) (string, error) {
 	switch graphType {
 	case FlowChart:
 		return visualizeForMermaidAsFlowChart(fsm), nil
@@ -29,17 +29,17 @@ func VisualizeForMermaidWithGraphType(fsm *FSM, graphType MermaidDiagramType) (s
 	}
 }
 
-func visualizeForMermaidAsStateDiagram(fsm *FSM) string {
+func visualizeForMermaidAsStateDiagram[S ~string, E ~string](fsm *FSM[S, E]) string {
 	var buf bytes.Buffer
 
 	sortedTransitionKeys := getSortedTransitionKeys(fsm.transitions)
 
 	buf.WriteString("stateDiagram-v2\n")
-	buf.WriteString(fmt.Sprintln(`    [*] -->`, fsm.current))
+	buf.WriteString(fmt.Sprintln(`    [*] -->`, string(fsm.current)))
 
 	for _, k := range sortedTransitionKeys {
 		v := fsm.transitions[k]
-		buf.WriteString(fmt.Sprintf(`    %s --> %s: %s`, k.src, v, k.event))
+		buf.WriteString(fmt.Sprintf(`    %s --> %s: %s`, string(k.src), string(v), string(k.event)))
 		buf.WriteString("\n")
 	}
 
@@ -47,7 +47,7 @@ func visualizeForMermaidAsStateDiagram(fsm *FSM) string {
 }
 
 // visualizeForMermaidAsFlowChart outputs a visualization of a FSM in Mermaid format (including highlighting of current state).
-func visualizeForMermaidAsFlowChart(fsm *FSM) string {
+func visualizeForMermaidAsFlowChart[S ~string, E ~string](fsm *FSM[S, E]) string {
 	var buf bytes.Buffer
 
 	sortedTransitionKeys := getSortedTransitionKeys(fsm.transitions)
@@ -65,25 +65,25 @@ func writeFlowChartGraphType(buf *bytes.Buffer) {
 	buf.WriteString("graph LR\n")
 }
 
-func writeFlowChartStates(buf *bytes.Buffer, sortedStates []string, statesToIDMap map[string]string) {
+func writeFlowChartStates[S ~string](buf *bytes.Buffer, sortedStates []S, statesToIDMap map[S]string) {
 	for _, state := range sortedStates {
-		buf.WriteString(fmt.Sprintf(`    %s[%s]`, statesToIDMap[state], state))
+		buf.WriteString(fmt.Sprintf(`    %s[%s]`, statesToIDMap[state], string(state)))
 		buf.WriteString("\n")
 	}
 
 	buf.WriteString("\n")
 }
 
-func writeFlowChartTransitions(buf *bytes.Buffer, transitions map[eKey]string, sortedTransitionKeys []eKey, statesToIDMap map[string]string) {
+func writeFlowChartTransitions[S ~string, E ~string](buf *bytes.Buffer, transitions map[eKey[S, E]]S, sortedTransitionKeys []eKey[S, E], statesToIDMap map[S]string) {
 	for _, transition := range sortedTransitionKeys {
 		target := transitions[transition]
-		buf.WriteString(fmt.Sprintf(`    %s --> |%s| %s`, statesToIDMap[transition.src], transition.event, statesToIDMap[target]))
+		buf.WriteString(fmt.Sprintf(`    %s --> |%s| %s`, statesToIDMap[transition.src], string(transition.event), statesToIDMap[target]))
 		buf.WriteString("\n")
 	}
 	buf.WriteString("\n")
 }
 
-func writeFlowChartHighlightCurrent(buf *bytes.Buffer, current string, statesToIDMap map[string]string) {
+func writeFlowChartHighlightCurrent[S ~string](buf *bytes.Buffer, current S, statesToIDMap map[S]string) {
 	buf.WriteString(fmt.Sprintf(`    style %s fill:%s`, statesToIDMap[current], highlightingColor))
 	buf.WriteString("\n")
 }

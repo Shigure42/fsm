@@ -6,7 +6,7 @@ import (
 )
 
 // Visualize outputs a visualization of a FSM in Graphviz format.
-func Visualize(fsm *FSM) string {
+func Visualize[S ~string, E ~string](fsm *FSM[S, E]) string {
 	var buf bytes.Buffer
 
 	// we sort the key alphabetically to have a reproducible graph output
@@ -26,22 +26,22 @@ func writeHeaderLine(buf *bytes.Buffer) {
 	buf.WriteString("\n")
 }
 
-func writeTransitions(buf *bytes.Buffer, sortedEKeys []eKey, transitions map[eKey]string) {
+func writeTransitions[S ~string, E ~string](buf *bytes.Buffer, sortedEKeys []eKey[S, E], transitions map[eKey[S, E]]S) {
 	for _, k := range sortedEKeys {
 		v := transitions[k]
-		buf.WriteString(fmt.Sprintf(`    "%s" -> "%s" [ label = "%s" ];`, k.src, v, k.event))
+		buf.WriteString(fmt.Sprintf(`    "%s" -> "%s" [ label = "%s" ];`, string(k.src), string(v), string(k.event)))
 		buf.WriteString("\n")
 	}
 
 	buf.WriteString("\n")
 }
 
-func writeStates(buf *bytes.Buffer, current string, sortedStateKeys []string) {
+func writeStates[S ~string](buf *bytes.Buffer, current S, sortedStateKeys []S) {
 	for _, k := range sortedStateKeys {
 		if k == current {
-			buf.WriteString(fmt.Sprintf(`    "%s" [color = "red"];`, k))
+			buf.WriteString(fmt.Sprintf(`    "%s" [color = "red"];`, string(k)))
 		} else {
-			buf.WriteString(fmt.Sprintf(`    "%s";`, k))
+			buf.WriteString(fmt.Sprintf(`    "%s";`, string(k)))
 		}
 		buf.WriteString("\n")
 	}

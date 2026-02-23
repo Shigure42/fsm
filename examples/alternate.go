@@ -7,7 +7,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/looplab/fsm"
+	"github.com/looplab/fsm/v2"
 )
 
 func main() {
@@ -21,16 +21,16 @@ func main() {
 			{Name: "finish", Src: []string{"scanning"}, Dst: "idle"},
 		},
 		fsm.Callbacks{
-			"scan": func(_ context.Context, e *fsm.Event) {
+			"scan": func(_ context.Context, e *fsm.Event[string, string]) {
 				fmt.Println("after_scan: " + e.FSM.Current())
 			},
-			"working": func(_ context.Context, e *fsm.Event) {
+			"working": func(_ context.Context, e *fsm.Event[string, string]) {
 				fmt.Println("working: " + e.FSM.Current())
 			},
-			"situation": func(_ context.Context, e *fsm.Event) {
+			"situation": func(_ context.Context, e *fsm.Event[string, string]) {
 				fmt.Println("situation: " + e.FSM.Current())
 			},
-			"finish": func(_ context.Context, e *fsm.Event) {
+			"finish": func(_ context.Context, e *fsm.Event[string, string]) {
 				fmt.Println("finish: " + e.FSM.Current())
 			},
 		},

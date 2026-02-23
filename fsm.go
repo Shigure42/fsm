@@ -30,28 +30,28 @@ import (
 )
 
 // transitioner is an interface for the FSM's transition function.
-type transitioner interface {
-	transition(*FSM) error
+type transitioner[S ~string, E ~string] interface {
+	transition(*FSM[S, E]) error
 }
 
 // FSM is the state machine that holds the current state.
 //
 // It has to be created with NewFSM to function properly.
-type FSM struct {
+type FSM[S ~string, E ~string] struct {
 	// current is the state that the FSM is currently in.
-	current string
+	current S
 
 	// transitions maps events and source states to destination states.
-	transitions map[eKey]string
+	transitions map[eKey[S, E]]S
 
 	// callbacks maps events and targets to callback functions.
-	callbacks map[cKey]Callback
+	callbacks map[cKey]Callback[S, E]
 
 	// transition is the internal transition functions used either directly
 	// or when Transition is called in an asynchronous state transition.
 	transition func()
 	// transitionerObj calls the FSM's transition() function.
-	transitionerObj transitioner
+	transitionerObj transitioner[S, E]
 
 	// stateMu guards access to the current state.
 	stateMu sync.RWMutex
@@ -59,38 +59,47 @@ type FSM struct {
 	eventMu sync.Mutex
 	// metadata can be used to store and load data that maybe used across events
 	// use methods SetMetadata() and Metadata() to store and load data
-	metadata map[string]interface{}
+	metadata map[string]any
 
 	metadataMu sync.RWMutex
 }
 
-// EventDesc represents an event when initializing the FSM.
+// TypedEventDesc represents an event when initializing the FSM.
 //
 // The event can have one or more source states that is valid for performing
 // the transition. If the FSM is in one of the source states it will end up in
 // the specified destination state, calling all defined callbacks as it goes.
-type EventDesc struct {
+type TypedEventDesc[S ~string, E ~string] struct {
 	// Name is the event name used when calling for a transition.
-	Name string
+	Name E
 
 	// Src is a slice of source states that the FSM must be in to perform a
 	// state transition.
-	Src []string
+	Src []S
 
 	// Dst is the destination state that the FSM will be in if the transition
 	// succeeds.
-	Dst string
+	Dst S
 }
+
+// EventDesc is the string-specialized transition descriptor.
+type EventDesc = TypedEventDesc[string, string]
 
 // Callback is a function type that callbacks should use. Event is the current
 // event info as the callback happens.
-type Callback func(context.Context, *Event)
+type Callback[S ~string, E ~string] func(context.Context, *Event[S, E])
 
 // Events is a shorthand for defining the transition map in NewFSM.
 type Events []EventDesc
 
+// TypedEvents is a shorthand for defining typed transition maps in NewFSM.
+type TypedEvents[S ~string, E ~string] []TypedEventDesc[S, E]
+
 // Callbacks is a shorthand for defining the callbacks in NewFSM.
-type Callbacks map[string]Callback
+type Callbacks map[string]Callback[string, string]
+
+// TypedCallbacks is a shorthand for defining typed callbacks in NewFSM.
+type TypedCallbacks[S ~string, E ~string] map[string]Callback[S, E]
 
 // NewFSM constructs a FSM from events and callbacks.
 //
@@ -128,21 +137,21 @@ type Callbacks map[string]Callback
 // which version of the callback will end up in the internal map. This is due
 // to the pseudo random nature of Go maps. No checking for multiple keys is
 // currently performed.
-func NewFSM(initial string, events []EventDesc, callbacks map[string]Callback) *FSM {
-	f := &FSM{
-		transitionerObj: &transitionerStruct{},
+func NewFSM[S ~string, E ~string](initial S, events []TypedEventDesc[S, E], callbacks map[string]Callback[S, E]) *FSM[S, E] {
+	f := &FSM[S, E]{
+		transitionerObj: transitionerStruct[S, E]{},
 		current:         initial,
-		transitions:     make(map[eKey]string),
-		callbacks:       make(map[cKey]Callback),
-		metadata:        make(map[string]interface{}),
+		transitions:     make(map[eKey[S, E]]S),
+		callbacks:       make(map[cKey]Callback[S, E]),
+		metadata:        make(map[string]any),
 	}
 
 	// Build transition map and store sets of all events and states.
-	allEvents := make(map[string]bool)
-	allStates := make(map[string]bool)
+	allEvents := make(map[E]bool)
+	allStates := make(map[S]bool)
 	for _, e := range events {
 		for _, src := range e.Src {
-			f.transitions[eKey{e.Name, src}] = e.Dst
+			f.transitions[eKey[S, E]{e.Name, src}] = e.Dst
 			allStates[src] = true
 			allStates[e.Dst] = true
 		}
@@ -160,7 +169,7 @@ func NewFSM(initial string, events []EventDesc, callbacks map[string]Callback) *
 			if target == "event" {
 				target = ""
 				callbackType = callbackBeforeEvent
-			} else if _, ok := allEvents[target]; ok {
+			} else if _, ok := allEvents[E(target)]; ok {
 				callbackType = callbackBeforeEvent
 			}
 		case strings.HasPrefix(name, "leave_"):
@@ -168,7 +177,7 @@ func NewFSM(initial string, events []EventDesc, callbacks map[string]Callback) *
 			if target == "state" {
 				target = ""
 				callbackType = callbackLeaveState
-			} else if _, ok := allStates[target]; ok {
+			} else if _, ok := allStates[S(target)]; ok {
 				callbackType = callbackLeaveState
 			}
 		case strings.HasPrefix(name, "enter_"):
@@ -176,7 +185,7 @@ func NewFSM(initial string, events []EventDesc, callbacks map[string]Callback) *
 			if target == "state" {
 				target = ""
 				callbackType = callbackEnterState
-			} else if _, ok := allStates[target]; ok {
+			} else if _, ok := allStates[S(target)]; ok {
 				callbackType = callbackEnterState
 			}
 		case strings.HasPrefix(name, "after_"):
@@ -184,14 +193,14 @@ func NewFSM(initial string, events []EventDesc, callbacks map[string]Callback) *
 			if target == "event" {
 				target = ""
 				callbackType = callbackAfterEvent
-			} else if _, ok := allEvents[target]; ok {
+			} else if _, ok := allEvents[E(target)]; ok {
 				callbackType = callbackAfterEvent
 			}
 		default:
 			target = name
-			if _, ok := allStates[target]; ok {
+			if _, ok := allStates[S(target)]; ok {
 				callbackType = callbackEnterState
-			} else if _, ok := allEvents[target]; ok {
+			} else if _, ok := allEvents[E(target)]; ok {
 				callbackType = callbackAfterEvent
 			}
 		}
@@ -205,14 +214,14 @@ func NewFSM(initial string, events []EventDesc, callbacks map[string]Callback) *
 }
 
 // Current returns the current state of the FSM.
-func (f *FSM) Current() string {
+func (f *FSM[S, E]) Current() S {
 	f.stateMu.RLock()
 	defer f.stateMu.RUnlock()
 	return f.current
 }
 
 // Is returns true if state is the current state.
-func (f *FSM) Is(state string) bool {
+func (f *FSM[S, E]) Is(state S) bool {
 	f.stateMu.RLock()
 	defer f.stateMu.RUnlock()
 	return state == f.current
@@ -220,28 +229,28 @@ func (f *FSM) Is(state string) bool {
 
 // SetState allows the user to move to the given state from current state.
 // The call does not trigger any callbacks, if defined.
-func (f *FSM) SetState(state string) {
+func (f *FSM[S, E]) SetState(state S) {
 	f.stateMu.Lock()
 	defer f.stateMu.Unlock()
 	f.current = state
 }
 
 // Can returns true if event can occur in the current state.
-func (f *FSM) Can(event string) bool {
+func (f *FSM[S, E]) Can(event E) bool {
 	f.eventMu.Lock()
 	defer f.eventMu.Unlock()
 	f.stateMu.RLock()
 	defer f.stateMu.RUnlock()
-	_, ok := f.transitions[eKey{event, f.current}]
+	_, ok := f.transitions[eKey[S, E]{event, f.current}]
 	return ok && (f.transition == nil)
 }
 
 // AvailableTransitions returns a list of transitions available in the
 // current state.
-func (f *FSM) AvailableTransitions() []string {
+func (f *FSM[S, E]) AvailableTransitions() []E {
 	f.stateMu.RLock()
 	defer f.stateMu.RUnlock()
-	var transitions []string
+	transitions := make([]E, 0)
 	for key := range f.transitions {
 		if key.src == f.current {
 			transitions = append(transitions, key.event)
@@ -252,12 +261,12 @@ func (f *FSM) AvailableTransitions() []string {
 
 // Cannot returns true if event can not occur in the current state.
 // It is a convenience method to help code read nicely.
-func (f *FSM) Cannot(event string) bool {
+func (f *FSM[S, E]) Cannot(event E) bool {
 	return !f.Can(event)
 }
 
 // Metadata returns the value stored in metadata
-func (f *FSM) Metadata(key string) (interface{}, bool) {
+func (f *FSM[S, E]) Metadata(key string) (any, bool) {
 	f.metadataMu.RLock()
 	defer f.metadataMu.RUnlock()
 	dataElement, ok := f.metadata[key]
@@ -265,14 +274,14 @@ func (f *FSM) Metadata(key string) (interface{}, bool) {
 }
 
 // SetMetadata stores the dataValue in metadata indexing it with key
-func (f *FSM) SetMetadata(key string, dataValue interface{}) {
+func (f *FSM[S, E]) SetMetadata(key string, dataValue any) {
 	f.metadataMu.Lock()
 	defer f.metadataMu.Unlock()
 	f.metadata[key] = dataValue
 }
 
 // DeleteMetadata deletes the dataValue in metadata by key
-func (f *FSM) DeleteMetadata(key string) {
+func (f *FSM[S, E]) DeleteMetadata(key string) {
 	f.metadataMu.Lock()
 	delete(f.metadata, key)
 	f.metadataMu.Unlock()
@@ -295,7 +304,7 @@ func (f *FSM) DeleteMetadata(key string) {
 //
 // The last error should never occur in this situation and is a sign of an
 // internal bug.
-func (f *FSM) Event(ctx context.Context, event string, args ...interface{}) error {
+func (f *FSM[S, E]) Event(ctx context.Context, event E, args ...any) error {
 	f.eventMu.Lock()
 	// in order to always unlock the event mutex, the defer is added
 	// in case the state transition goes through and enter/after callbacks
@@ -312,22 +321,22 @@ func (f *FSM) Event(ctx context.Context, event string, args ...interface{}) erro
 	defer f.stateMu.RUnlock()
 
 	if f.transition != nil {
-		return InTransitionError{event}
+		return InTransitionError{string(event)}
 	}
 
-	dst, ok := f.transitions[eKey{event, f.current}]
+	dst, ok := f.transitions[eKey[S, E]{event, f.current}]
 	if !ok {
 		for ekey := range f.transitions {
 			if ekey.event == event {
-				return InvalidEventError{event, f.current}
+				return InvalidEventError{string(event), string(f.current)}
 			}
 		}
-		return UnknownEventError{event}
+		return UnknownEventError{string(event)}
 	}
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	e := &Event{f, event, f.current, dst, nil, args, false, false, cancel}
+	e := &Event[S, E]{f, event, f.current, dst, nil, args, false, false, cancel}
 
 	err := f.beforeEventCallbacks(ctx, e)
 	if err != nil {
@@ -402,26 +411,26 @@ func (f *FSM) Event(ctx context.Context, event string, args ...interface{}) erro
 }
 
 // Transition wraps transitioner.transition.
-func (f *FSM) Transition() error {
+func (f *FSM[S, E]) Transition() error {
 	f.eventMu.Lock()
 	defer f.eventMu.Unlock()
 	return f.doTransition()
 }
 
 // doTransition wraps transitioner.transition.
-func (f *FSM) doTransition() error {
+func (f *FSM[S, E]) doTransition() error {
 	return f.transitionerObj.transition(f)
 }
 
 // transitionerStruct is the default implementation of the transitioner
 // interface. Other implementations can be swapped in for testing.
-type transitionerStruct struct{}
+type transitionerStruct[S ~string, E ~string] struct{}
 
 // Transition completes an asynchronous state change.
 //
 // The callback for leave_<STATE> must previously have called Async on its
 // event to have initiated an asynchronous state transition.
-func (t transitionerStruct) transition(f *FSM) error {
+func (t transitionerStruct[S, E]) transition(f *FSM[S, E]) error {
 	if f.transition == nil {
 		return NotInTransitionError{}
 	}
@@ -431,8 +440,8 @@ func (t transitionerStruct) transition(f *FSM) error {
 
 // beforeEventCallbacks calls the before_ callbacks, first the named then the
 // general version.
-func (f *FSM) beforeEventCallbacks(ctx context.Context, e *Event) error {
-	if fn, ok := f.callbacks[cKey{e.Event, callbackBeforeEvent}]; ok {
+func (f *FSM[S, E]) beforeEventCallbacks(ctx context.Context, e *Event[S, E]) error {
+	if fn, ok := f.callbacks[cKey{string(e.Event), callbackBeforeEvent}]; ok {
 		fn(ctx, e)
 		if e.canceled {
 			return CanceledError{e.Err}
@@ -449,8 +458,8 @@ func (f *FSM) beforeEventCallbacks(ctx context.Context, e *Event) error {
 
 // leaveStateCallbacks calls the leave_ callbacks, first the named then the
 // general version.
-func (f *FSM) leaveStateCallbacks(ctx context.Context, e *Event) error {
-	if fn, ok := f.callbacks[cKey{f.current, callbackLeaveState}]; ok {
+func (f *FSM[S, E]) leaveStateCallbacks(ctx context.Context, e *Event[S, E]) error {
+	if fn, ok := f.callbacks[cKey{string(f.current), callbackLeaveState}]; ok {
 		fn(ctx, e)
 		if e.canceled {
 			return CanceledError{e.Err}
@@ -471,8 +480,8 @@ func (f *FSM) leaveStateCallbacks(ctx context.Context, e *Event) error {
 
 // enterStateCallbacks calls the enter_ callbacks, first the named then the
 // general version.
-func (f *FSM) enterStateCallbacks(ctx context.Context, e *Event) {
-	if fn, ok := f.callbacks[cKey{f.current, callbackEnterState}]; ok {
+func (f *FSM[S, E]) enterStateCallbacks(ctx context.Context, e *Event[S, E]) {
+	if fn, ok := f.callbacks[cKey{string(f.current), callbackEnterState}]; ok {
 		fn(ctx, e)
 	}
 	if fn, ok := f.callbacks[cKey{"", callbackEnterState}]; ok {
@@ -482,8 +491,8 @@ func (f *FSM) enterStateCallbacks(ctx context.Context, e *Event) {
 
 // afterEventCallbacks calls the after_ callbacks, first the named then the
 // general version.
-func (f *FSM) afterEventCallbacks(ctx context.Context, e *Event) {
-	if fn, ok := f.callbacks[cKey{e.Event, callbackAfterEvent}]; ok {
+func (f *FSM[S, E]) afterEventCallbacks(ctx context.Context, e *Event[S, E]) {
+	if fn, ok := f.callbacks[cKey{string(e.Event), callbackAfterEvent}]; ok {
 		fn(ctx, e)
 	}
 	if fn, ok := f.callbacks[cKey{"", callbackAfterEvent}]; ok {
@@ -511,10 +520,10 @@ type cKey struct {
 }
 
 // eKey is a struct key used for storing the transition map.
-type eKey struct {
+type eKey[S ~string, E ~string] struct {
 	// event is the name of the event that the keys refers to.
-	event string
+	event E
 
 	// src is the source from where the event can transition.
-	src string
+	src S
 }

@@ -7,7 +7,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/looplab/fsm"
+	"github.com/looplab/fsm/v2"
 )
 
 func main() {
@@ -19,17 +19,17 @@ func main() {
 			{Name: "remove", Src: []string{"idle"}, Dst: "idle"},
 		},
 		fsm.Callbacks{
-			"produce": func(_ context.Context, e *fsm.Event) {
+			"produce": func(_ context.Context, e *fsm.Event[string, string]) {
 				e.FSM.SetMetadata("message", "hii")
 				fmt.Println("produced data")
 			},
-			"consume": func(_ context.Context, e *fsm.Event) {
+			"consume": func(_ context.Context, e *fsm.Event[string, string]) {
 				message, ok := e.FSM.Metadata("message")
 				if ok {
 					fmt.Println("message = " + message.(string))
 				}
 			},
-			"remove": func(_ context.Context, e *fsm.Event) {
+			"remove": func(_ context.Context, e *fsm.Event[string, string]) {
 				e.FSM.DeleteMetadata("message")
 				if _, ok := e.FSM.Metadata("message"); !ok {
 					fmt.Println("message removed")

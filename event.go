@@ -15,24 +15,24 @@
 package fsm
 
 // Event is the info that get passed as a reference in the callbacks.
-type Event struct {
+type Event[S ~string, E ~string] struct {
 	// FSM is an reference to the current FSM.
-	FSM *FSM
+	FSM *FSM[S, E]
 
 	// Event is the event name.
-	Event string
+	Event E
 
 	// Src is the state before the transition.
-	Src string
+	Src S
 
 	// Dst is the state after the transition.
-	Dst string
+	Dst S
 
 	// Err is an optional error that can be returned from a callback.
 	Err error
 
 	// Args is an optional list of arguments passed to the callback.
-	Args []interface{}
+	Args []any
 
 	// canceled is an internal flag set if the transition is canceled.
 	canceled bool
@@ -47,7 +47,7 @@ type Event struct {
 // Cancel can be called in before_<EVENT> or leave_<STATE> to cancel the
 // current transition before it happens. It takes an optional error, which will
 // overwrite e.Err if set before.
-func (e *Event) Cancel(err ...error) {
+func (e *Event[S, E]) Cancel(err ...error) {
 	e.canceled = true
 	e.cancelFunc()
 
@@ -61,6 +61,6 @@ func (e *Event) Cancel(err ...error) {
 // The current state transition will be on hold in the old state until a final
 // call to Transition is made. This will complete the transition and possibly
 // call the other callbacks.
-func (e *Event) Async() {
+func (e *Event[S, E]) Async() {
 	e.async = true
 }
